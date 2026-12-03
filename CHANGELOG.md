@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2 (2026-12-03)
+
+- **One brief parser across the Landing Loop.** `from_linear.py` reads briefs with landing-engine's parser (github.com/darrencard/landing-engine) when a skill ships `landing_engine/` beside it, and with this report's own `landing_brief.py` otherwise. The rules are the same; landing-engine's parser was moved from this one. Loop skills that copy this collector can drop their own copy of `landing_brief.py`. Nothing changes for the report.
+- 210 tests.
+
 ## 0.11.1 (2026-11-27)
 
 - **One owner for status.** Only did-it-land sets landed, watch or stalled for a project. An outcome in the intake can name its project (`"bet": "<name>"`). When the project file `landing/<name>.json` has a `landed` key, the outcome scorecard prints its status as it stands, and a note under the scorecard names did-it-land and the file. `draft.py --landing <folder>` points at the files; the default is `landing/` beside the run folder. A project file that is there but unreadable, for another project or with a status outside the three words stops the draft.
