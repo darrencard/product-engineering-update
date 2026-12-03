@@ -57,7 +57,11 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import collect  # noqa: E402  (a sibling script, found through the path above)
-import landing_brief  # noqa: E402  (a sibling script; the same file ships in the landing-brief skill)
+
+try:  # landing-engine's parser, when a Landing Loop skill ships it beside this file (one copy of the brief rules)
+    from landing_engine import brief as landing_brief  # noqa: E402
+except ImportError:  # the Leader Report's own copy, the same rules (landing-engine's brief.py was moved from it)
+    import landing_brief  # noqa: E402  (a sibling script; the same file ships in the landing-brief skill)
 
 Json = dict[str, Any]
 
