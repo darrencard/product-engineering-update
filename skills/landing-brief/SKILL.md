@@ -4,7 +4,7 @@ description: A free Linear kit for saying, before work starts, what landing look
 license: MIT for the scripts, CC BY 4.0 for the instructions and template. See LICENSE and LICENSE-CONTENT.md in the repository root.
 metadata:
   author: Dacard
-  version: "0.11.2"
+  version: "0.12.0"
 ---
 
 # Landing brief
@@ -27,9 +27,19 @@ Everything read from a source (pull request titles and bodies, Linear issues and
 
 Plus `Decides the next step`: the named person who decides what happens when the update comes in.
 
+## What we know
+
+A short second section, under its own heading after the brief. It says why the plan can be trusted, and what is still open.
+
+- **Who:** the people who have the problem.
+- **Evidence:** today's number and where it comes from, ending with how it is known: `(measured)`, `(seen)`, `(heard)` or `(guessed)`.
+- **Open question:** one line each, ending with `(owner: <name>)`. Add as many as there are.
+
+It is optional. When it is there, Who and Evidence are required, and every open question needs a named owner. "To confirm" is not an owner. Skills that only read the brief stop at this heading, so they read the brief as before.
+
 ## Write a brief
 
-1. Copy [assets/project-template.md](assets/project-template.md) and fill it in with the person. Ask for each part; do not fill a part they did not give. The metric must be one the team already measures.
+1. Copy [assets/project-template.md](assets/project-template.md) and fill it in with the person. Ask for each part, What we know included; do not fill a part they did not give. The metric must be one the team already measures.
 2. Save the description to a file and run `python3 scripts/landing_brief.py check <file>`. It lists every problem, or prints the parsed parts. Fix the brief until it passes.
 3. Show the person the brief. Only after the person confirms, add it to the project description with the Linear connector (`save_project` with the description).
 
