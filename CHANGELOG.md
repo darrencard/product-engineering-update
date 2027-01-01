@@ -5,6 +5,7 @@
 - **What we know.** A landing brief can carry a second short section, after the brief: who has the problem, today's evidence and how it is known (measured, seen, heard or guessed), and each open question with an owner. `landing_brief.py` checks it the way it checks the brief: every problem is listed, and a question without a named owner is refused.
 - **Older skills read the same brief.** The section has its own heading, so a reader that only knows the brief stops before it. The brief's ten lines are unchanged, and so is the drafted project update.
 - The template carries the new section.
+- The slide samples are rebuilt. The sample company's last open deadline passed on 1 Jan 2027, so its check card now lists it, and the test that compares the samples passes again.
 
 ## 0.11.2 (2026-12-03)
 
