@@ -19,6 +19,14 @@ project (its description or content field is read). The brief is the section und
   the line            The line: "fixed code" or "model call", then why
   and who decides     Decides the next step
 
+An optional "What we know" section, a heading of its own after the brief, adds what a plan needs to be trusted:
+
+  Who                 the people with the problem
+  Evidence            today's number, where it comes from, and how it is known: (measured), (seen), (heard) or (guessed)
+  Open question       one line each, ending (owner: <name>); as many as there are
+
+A reader that only knows the brief stops at that heading, so older skills read the same brief.
+
 A brief with any missing, unknown, repeated or unreadable part is refused whole, with every problem listed.
 
 The status rule is the same as the Product & Technology Leader Report's (draft.status_for):
@@ -47,6 +55,7 @@ from typing import Any
 # A project description is a few pages at most. Anything larger is not one.
 MAX_CHARS = 100_000
 HEADING = re.compile(r"^(#{1,6})\s*landing brief\s*#*\s*$", re.I)
+KNOW_HEADING = re.compile(r"^(#{1,6})\s*what we know\s*#*\s*$", re.I)
 ANY_HEADING = re.compile(r"^(#{1,6})\s")
 LINE = re.compile(r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?([A-Za-z][A-Za-z \-]*?)\s*(?::\s*(?:\*\*|__)|(?:\*\*|__)\s*:|:)\s*(.*?)\s*$")
 NUMBER = re.compile(r"^\s*(\$|£|€)?\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*([A-Za-z%]{0,12})\s*$")
@@ -69,6 +78,12 @@ KEYS = {
     "decides the next step": "decides",
     "decides": "decides",
 }
+# The parts of "What we know". Open question may repeat; the others are one line each.
+KNOW_KEYS = {"who": "who", "evidence": "evidence", "open question": "open_question", "open questions": "open_question"}
+GRADES = ("measured", "seen", "heard", "guessed")
+GRADED = re.compile(r"^(.*?)\s*\((" + "|".join(GRADES) + r")\)\s*\.?$", re.I)
+OWNED = re.compile(r"^(.*?)\s*\(owner:\s*([^)]*?)\s*\)\s*\.?$", re.I)
+NOT_AN_OWNER = ("to confirm", "tbc", "tbd", "nobody", "no one", "unknown", "someone", "none", "n/a")
 REQUIRED = ("problem", "metric", "bar", "better", "by", "non_goals", "tokens_per_task", "price_per_token", "line", "decides")
 # Linear's project health for each status word, for the agent's save_status_update call.
 HEALTH = {"landed": "onTrack", "watch": "atRisk", "stalled": "offTrack"}
@@ -94,6 +109,10 @@ class Brief:
     line: str
     line_note: str
     decides: str
+    who: str | None = None
+    evidence: str | None = None
+    evidence_grade: str | None = None
+    open_questions: tuple[tuple[str, str], ...] = ()
 
     def show(self, value: float) -> str:
         """A value in the bar's own form: "$0.33", "46%", "38h"."""
@@ -121,15 +140,17 @@ def number(text: str) -> tuple[str, float, str] | None:
     return found.group(1) or "", float(found.group(2).replace(",", "")), found.group(3) or ""
 
 
-def section(text: str) -> list[str]:
-    """The lines under the one "Landing brief" heading, up to the next heading of the same or a higher level."""
+def section(text: str, heading: re.Pattern[str] = HEADING, name: str = "Landing brief", required: bool = True) -> list[str]:
+    """The lines under the one heading of this name, up to the next heading of the same or a higher level."""
     lines = text.splitlines()
-    starts = [i for i, line in enumerate(lines) if HEADING.match(line.strip())]
+    starts = [i for i, line in enumerate(lines) if heading.match(line.strip())]
     if not starts:
-        raise BriefError('there is no "Landing brief" heading. Paste the block from assets/project-template.md into the project description.')
+        if not required:
+            return []
+        raise BriefError(f'there is no "{name}" heading. Paste the block from assets/project-template.md into the project description.')
     if len(starts) > 1:
-        raise BriefError(f'there are {len(starts)} "Landing brief" headings. Keep one.')
-    level = len(HEADING.match(lines[starts[0]].strip()).group(1))
+        raise BriefError(f'there are {len(starts)} "{name}" headings. Keep one.')
+    level = len(heading.match(lines[starts[0]].strip()).group(1))
     out = []
     for line in lines[starts[0] + 1 :]:
         head = ANY_HEADING.match(line.strip())
@@ -195,6 +216,7 @@ def parse(text: str) -> Brief:
         raise BriefError("the landing brief cannot be used:\n  " + "\n  ".join(problems))
     assert bar is not None and kind is not None  # noqa: S101  (narrowed by the checks above)
     note = found["line"][len(kind) :].lstrip(" .:;,").strip()
+    who, evidence, grade, questions = what_we_know(text)
     return Brief(
         problem=found["problem"],
         metric=found["metric"],
@@ -210,7 +232,54 @@ def parse(text: str) -> Brief:
         line=kind,
         line_note=note,
         decides=found["decides"],
+        who=who,
+        evidence=evidence,
+        evidence_grade=grade,
+        open_questions=questions,
     )
+
+
+def what_we_know(text: str) -> tuple[str | None, str | None, str | None, tuple[tuple[str, str], ...]]:
+    """Who, the evidence and its grade, and each open question with its owner. All empty when the section is not there."""
+    lines = section(text, KNOW_HEADING, "What we know", required=False)
+    if not any(KNOW_HEADING.match(x.strip()) for x in text.splitlines()):
+        return None, None, None, ()
+    found: dict[str, str] = {}
+    questions: list[tuple[str, str]] = []
+    problems: list[str] = []
+    for raw in lines:
+        line = raw.strip()
+        if not line or re.fullmatch(r"[-*_]{3,}", line) or ANY_HEADING.match(line):
+            continue
+        m = LINE.match(line)
+        key = KNOW_KEYS.get(m.group(1).strip().lower()) if m else None
+        if not m or not key:
+            problems.append(f'"{line[:80]}" is not one of the parts of What we know: Who, Evidence, Open question.')
+            continue
+        value = m.group(2).strip().strip("*_").strip()
+        if key == "open_question":
+            owned = OWNED.match(value)
+            if not owned or not owned.group(1):
+                problems.append(f'Open question needs an owner: end it with (owner: <name>). "{value[:60]}"')
+            elif not owned.group(2) or owned.group(2).strip().lower() in NOT_AN_OWNER:
+                problems.append(f'"{owned.group(2)}" is not an owner. Name one person, or one role in one team.')
+            else:
+                questions.append((owned.group(1).strip(), owned.group(2).strip()))
+            continue
+        if key in found:
+            problems.append(f"{m.group(1).strip().capitalize()} is given twice. Keep one.")
+            continue
+        found[key] = value
+    for key in ("who", "evidence"):
+        if not found.get(key):
+            problems.append(f"{key} is missing or empty.")
+    graded = GRADED.match(found.get("evidence", ""))
+    if found.get("evidence") and not graded:
+        problems.append("Evidence must end with how it is known: (measured), (seen), (heard) or (guessed).")
+    if problems:
+        raise BriefError("What we know cannot be used:\n  " + "\n  ".join(problems))
+    assert graded is not None  # noqa: S101  (narrowed by the checks above)
+    return found["who"], graded.group(1).strip().rstrip("."), graded.group(2).lower(), tuple(questions)
 
 
 def description_of(path: Path) -> str:

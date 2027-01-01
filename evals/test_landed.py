@@ -486,10 +486,10 @@ class LandingBrief(unittest.TestCase):
             'by is "end of Q4"': brief(by="end of Q4"),
             'Start it with "fixed code" or "model call"': brief(line="a bit of both"),
             "is none, but the line is a model call": brief(tokens_per_task="none"),
-            "is not one of the brief's parts": TEMPLATE + "- **Mood:** good\n",
-            "is given twice": TEMPLATE + "- **Metric:** Revenue\n",
+            "is not one of the brief's parts": TEMPLATE.replace("\n## What we know", "- **Mood:** good\n\n## What we know"),
+            "is given twice": TEMPLATE.replace("\n## What we know", "- **Metric:** Revenue\n\n## What we know"),
             'there is no "Landing brief" heading': "Just a description.",
-            'there are 2 "Landing brief" headings': TEMPLATE + "\n" + TEMPLATE,
+            'there are 2 "Landing brief" headings': TEMPLATE.split("\n## What we know")[0] + "\n" + TEMPLATE,
         }
         for why, text in cases.items():
             with self.subTest(why=why), self.assertRaises(landing_brief.BriefError) as caught:
@@ -554,6 +554,55 @@ class LandingBrief(unittest.TestCase):
             self.assertIn('by is "soon"', done.stderr)
             self.assertNotIn("Traceback", done.stderr)
             self.assertIn("needs --current", script(str(tool), "update", str(good)).stderr)
+
+    def test_what_we_know_gives_who_the_evidence_and_each_open_question_with_its_owner(self) -> None:
+        b = landing_brief.parse(TEMPLATE)
+        self.assertEqual(b.who, "Dispatchers at small freight carriers, in their first 14 days of a trial.")
+        self.assertEqual(b.evidence, "38% of trials reach a first automated load. Source: trial funnel, last 90 days")
+        self.assertEqual(b.evidence_grade, "measured")
+        self.assertEqual(b.open_questions, (("Does a guided first load cut support tickets?", "Support lead, Onboarding team"),))
+
+    def test_a_brief_without_what_we_know_still_reads(self) -> None:
+        old = TEMPLATE.split("\n## What we know")[0] + "\n"
+        b = landing_brief.parse(old)
+        self.assertEqual((b.who, b.evidence, b.evidence_grade, b.open_questions), (None, None, None, ()))
+        self.assertEqual(b.decides, landing_brief.parse(TEMPLATE).decides)
+
+    def test_the_brief_itself_is_unchanged_by_what_we_know(self) -> None:
+        brief_part = TEMPLATE.split("\n## What we know")[0]
+        self.assertTrue(brief_part.rstrip().endswith("- **Decides the next step:** Priya Shah, Head of Product"))
+        self.assertEqual(landing_brief.section(TEMPLATE), landing_brief.section(brief_part + "\n"))
+
+    def test_a_malformed_what_we_know_is_refused_with_every_problem_named(self) -> None:
+        head, rest = TEMPLATE.split("## What we know", 1)
+
+        def know(body: str) -> str:
+            return head + "## What we know\n\n" + body
+
+        cases = {
+            "who is missing or empty": know("- **Evidence:** 38% reach a first load. Source: funnel (measured)\n"),
+            "evidence is missing or empty": know("- **Who:** Dispatchers\n"),
+            "Evidence must end with how it is known": know("- **Who:** Dispatchers\n- **Evidence:** 38% reach a first load\n"),
+            "Open question needs an owner": know("- **Who:** Dispatchers\n- **Evidence:** 38%, funnel (measured)\n- **Open question:** Will it cut tickets?\n"),
+            '"To confirm" is not an owner': know(
+                "- **Who:** Dispatchers\n- **Evidence:** 38%, funnel (measured)\n- **Open question:** Will it cut tickets? (owner: To confirm)\n"
+            ),
+            "is not one of the parts of What we know": know("- **Who:** Dispatchers\n- **Evidence:** 38%, funnel (measured)\n- **Mood:** good\n"),
+            "Who is given twice": know("- **Who:** Dispatchers\n- **Who:** Drivers\n- **Evidence:** 38%, funnel (measured)\n"),
+            'there are 2 "What we know" headings': TEMPLATE + "\n## What we know\n\n- **Who:** x\n",
+        }
+        for why, text in cases.items():
+            with self.subTest(why=why), self.assertRaises(landing_brief.BriefError) as caught:
+                landing_brief.parse(text)
+            self.assertIn(why, str(caught.exception))
+        both = str(self.catch(know("- **Open question:** Will it? (owner: TBC)\n")))
+        self.assertIn("who is missing", both)
+        self.assertIn("evidence is missing", both)
+        self.assertIn('"TBC" is not an owner', both)
+
+    def test_the_drafted_update_is_the_same_with_or_without_what_we_know(self) -> None:
+        old = landing_brief.parse(TEMPLATE.split("\n## What we know")[0] + "\n")
+        self.assertEqual(landing_brief.draft_update(landing_brief.parse(TEMPLATE), 46, 41), landing_brief.draft_update(old, 46, 41))
 
     def test_the_two_copies_of_the_parser_are_identical(self) -> None:
         self.assertEqual((BRIEF_SKILL / "scripts" / "landing_brief.py").read_bytes(), (SCRIPTS / "landing_brief.py").read_bytes())

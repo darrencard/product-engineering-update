@@ -375,6 +375,8 @@ Or, with `run.py`: add `--board --signed-off-by "Jane Doe"`. `run.py` also refus
 | `landing_brief: there are N "Landing brief" headings. Keep one.` | Remove the extras. |
 | `landing_brief: the project description is empty.` | Write the description. |
 | `landing_brief: the landing brief cannot be used:` followed by one line per problem | Fix each listed part. |
+| `landing_brief: What we know cannot be used:` followed by one line per problem | Fix each listed line: Who and Evidence are required, Evidence ends with (measured), (seen), (heard) or (guessed), and each open question ends with (owner: <name>). |
+| `landing_brief: there are N "What we know" headings. Keep one.` | Remove the extras. |
 | `landing_brief: <path> is not valid JSON (<reason>, line N).` / `holds no project object.` / `has no description or content field.` | Save Linear's project JSON as it stands, or pass the description as Markdown. |
 | `landing_brief: update needs --current, the metric's value now. Never estimate it.` | Pass `--current` from the team's own data. |
 | `landing_brief: --as-of is '<value>'. Write it as YYYY-MM-DD.` | Fix the date. |

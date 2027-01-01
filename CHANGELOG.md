@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 (2027-01-01)
+
+- **What we know.** A landing brief can carry a second short section, after the brief: who has the problem, today's evidence and how it is known (measured, seen, heard or guessed), and each open question with an owner. `landing_brief.py` checks it the way it checks the brief: every problem is listed, and a question without a named owner is refused.
+- **Older skills read the same brief.** The section has its own heading, so a reader that only knows the brief stops before it. The brief's ten lines are unchanged, and so is the drafted project update.
+- The template carries the new section.
+
 ## 0.11.2 (2026-12-03)
 
 - **One brief parser across the Landing Loop.** `from_linear.py` reads briefs with landing-engine's parser (github.com/darrencard/landing-engine) when a skill ships `landing_engine/` beside it, and with this report's own `landing_brief.py` otherwise. The rules are the same; landing-engine's parser was moved from this one. Loop skills that copy this collector can drop their own copy of `landing_brief.py`. Nothing changes for the report.
